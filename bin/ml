@@ -3,12 +3,21 @@
 
 declare(strict_types=1);
 
+use MonkeysLegion\Cli\Command\DoctorCommand;
 use MonkeysLegion\Cli\Command\NewCommand;
 use MonkeysLegion\Framework\Application;
 
 /**
  * MonkeysLegion CLI entry point (vendor/bin/ml or skeleton/bin/ml).
  */
+
+// Composer's proxy identifies the caller's project even for a symlinked path package.
+if (($argv[1] ?? null) === 'doctor' && isset($GLOBALS['_composer_autoload_path'])) {
+    $autoload = $GLOBALS['_composer_autoload_path'];
+    require_once $autoload;
+    $resolved = realpath($autoload);
+    exit((new DoctorCommand())->run($argv, $resolved === false ? '' : dirname($resolved, 2)));
+}
 
 // 1) Climb folders to find vendor/autoload.php
 $dir = __DIR__;
@@ -32,6 +41,11 @@ if (! $found) {
 // A new project does not have an application to bootstrap yet.
 if (($argv[1] ?? null) === 'new') {
     exit((new NewCommand())());
+}
+
+// Check source configuration even if the application cannot boot.
+if (($argv[1] ?? null) === 'doctor') {
+    exit((new DoctorCommand())->run($argv, ML_BASE_PATH));
 }
 
 // 2) Bootstrap the application (v2 API)
