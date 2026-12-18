@@ -13,6 +13,7 @@
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [Create a Project](#create-a-project)
+- [Production Configuration Doctor](#production-configuration-doctor)
 - [Architecture](#architecture)
 - [Command Reference](#command-reference)
 - [Entity Generator](#entity-generator)
@@ -74,6 +75,28 @@ ml new my-inertia --kit=inertia --json
 | `inertia` | `monkeyscloud/monkeyslegion-starter-inertia` |
 
 The installer uses stable Composer releases and never overwrites an existing path. If Composer fails, any partial project is left in place for inspection. Use `--no-interaction` to suppress terminal prompts. `--json` also disables prompts and writes one JSON object (`ok`, `message`, `kit`, `directory`) to stdout, with Composer output on stderr. The exit status is `0` on success and `1` on failure.
+
+---
+
+## Production Configuration Doctor
+
+Run the **package binary** from the project (not a global `ml` or a starter's `bin/ml` wrapper):
+
+```bash
+php vendor/bin/ml doctor --env=production --json
+```
+
+`--env=production` selects the checks. It does not set `APP_ENV` or make the loader select `.env.production`; export `APP_ENV=production` when that is how the deployment selects its dotenv file. Run with the same environment and source files as the deployment. Omit `--json` for a human-readable report.
+
+The doctor checks the source configuration without booting the application, reading or writing compiled config, or connecting to services. It requires `APP_ENV` and `app.env` to resolve to production, debug to be off, a valid HTTPS app URL, and a base64 app key encoding 32 bytes. It checks for a configured JWT secret when JWT config is present and secure cookies when session config is present and enabled. Configured mail and queue sections without an active delivery driver produce warnings; these do not block deployments that intentionally omit those services. A pass does not attest secret strength, runtime/cache configuration, TLS, mail delivery, or queue workers.
+
+`--json` writes one object with `schema_version`, `environment`, `status`, and `checks`. Each check has an `id`, `status` (`pass`, `fail`, or `warn`), and a fixed `message`. Configuration values and parser errors are not printed. Use check IDs and the process exit code in automation:
+
+| Exit | Report status | Meaning |
+| --- | --- | --- |
+| `0` | `pass` | No blocking findings; warnings may be present. |
+| `1` | `fail` | At least one production check failed. |
+| `2` | `error` | Invalid invocation or source configuration could not be inspected. |
 
 ---
 

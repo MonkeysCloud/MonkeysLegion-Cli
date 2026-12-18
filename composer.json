@@ -27,10 +27,12 @@
     "nikic/php-parser": "^5.5",
     "doctrine/inflector": "^2.0",
     "monkeyscloud/monkeyslegion-core": "^2.0",
+    "monkeyscloud/monkeyslegion-database": "^2.0",
     "monkeyscloud/monkeyslegion-di": "^2.0",
     "monkeyscloud/monkeyslegion-entity": "^2.0",
-    "monkeyscloud/monkeyslegion-database": "^2.0",
+    "monkeyscloud/monkeyslegion-env": "^1.0",
     "monkeyscloud/monkeyslegion-migration": "^2.0",
+    "monkeyscloud/monkeyslegion-mlc": "^3.3",
     "monkeyscloud/monkeyslegion-openapi": "^1.0"
   },
   "require-dev": {
