@@ -12,6 +12,7 @@
 
 - [Installation](#installation)
 - [Quick Start](#quick-start)
+- [Create a Project](#create-a-project)
 - [Architecture](#architecture)
 - [Command Reference](#command-reference)
 - [Entity Generator](#entity-generator)
@@ -52,6 +53,27 @@ php ml make:entity Product --fields="name:string,price:decimal:nullable,sku:stri
 # Run migrations
 php ml migrate
 ```
+
+---
+
+## Create a Project
+
+Run `ml new` from the directory where you want the project. Use the CLI's Composer-installed binary (for example, on your `PATH` from a global Composer installation). You don't need an existing MonkeysLegion application, but `composer` must be on your `PATH`.
+
+```bash
+ml new                              # prompt for a directory and starter kit in a terminal
+ml new my-api --kit=api
+ml new my-live --kit=live
+ml new my-inertia --kit=inertia --json
+```
+
+| Kit | Released Composer project |
+| --- | --- |
+| `api` (default) | `monkeyscloud/monkeyslegion-starter-api` |
+| `live` | `monkeyscloud/monkeyslegion-starter-live` |
+| `inertia` | `monkeyscloud/monkeyslegion-starter-inertia` |
+
+The installer uses stable Composer releases and never overwrites an existing path. If Composer fails, any partial project is left in place for inspection. Use `--no-interaction` to suppress terminal prompts. `--json` also disables prompts and writes one JSON object (`ok`, `message`, `kit`, `directory`) to stdout, with Composer output on stderr. The exit status is `0` on success and `1` on failure.
 
 ---
 
@@ -108,6 +130,7 @@ src/
 | Command | Description |
 |---------|-------------|
 | `list` / `help` | Display all available commands |
+| `new` | Create a project from a released starter kit |
 | `about` | Framework, PHP, and environment information |
 | `down` | Put application in maintenance mode |
 | `up` | Bring application out of maintenance mode |

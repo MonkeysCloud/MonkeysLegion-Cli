@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+use MonkeysLegion\Cli\Command\NewCommand;
 use MonkeysLegion\Framework\Application;
 
 /**
@@ -26,6 +27,11 @@ while ($dir !== dirname($dir)) {
 if (! $found) {
     fwrite(STDERR, "Error: could not find vendor/autoload.php above " . __DIR__ . "\n");
     exit(1);
+}
+
+// A new project does not have an application to bootstrap yet.
+if (($argv[1] ?? null) === 'new') {
+    exit((new NewCommand())());
 }
 
 // 2) Bootstrap the application (v2 API)
