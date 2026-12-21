@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+use MonkeysLegion\Cli\Command\AgentGuidelinesCommand;
 use MonkeysLegion\Cli\Command\DoctorCommand;
 use MonkeysLegion\Cli\Command\NewCommand;
 use MonkeysLegion\Framework\Application;
@@ -11,12 +12,17 @@ use MonkeysLegion\Framework\Application;
  * MonkeysLegion CLI entry point (vendor/bin/ml or skeleton/bin/ml).
  */
 
+$argv = $_SERVER['argv'] ?? [];
+
 // Composer's proxy identifies the caller's project even for a symlinked path package.
-if (($argv[1] ?? null) === 'doctor' && isset($GLOBALS['_composer_autoload_path'])) {
+if (isset($GLOBALS['_composer_autoload_path'])
+    && in_array($argv[1] ?? null, ['doctor', 'ai:install', 'ai:update'], true)) {
     $autoload = $GLOBALS['_composer_autoload_path'];
     require_once $autoload;
     $resolved = realpath($autoload);
-    exit((new DoctorCommand())->run($argv, $resolved === false ? '' : dirname($resolved, 2)));
+    $basePath = $resolved === false ? '' : dirname($resolved, 2);
+    $command = $argv[1] === 'doctor' ? new DoctorCommand() : new AgentGuidelinesCommand();
+    exit($command->run($argv, $basePath));
 }
 
 // 1) Climb folders to find vendor/autoload.php
@@ -46,6 +52,10 @@ if (($argv[1] ?? null) === 'new') {
 // Check source configuration even if the application cannot boot.
 if (($argv[1] ?? null) === 'doctor') {
     exit((new DoctorCommand())->run($argv, ML_BASE_PATH));
+}
+
+if (AgentGuidelinesCommand::supports($argv[1] ?? null)) {
+    exit((new AgentGuidelinesCommand())->run($argv, ML_BASE_PATH));
 }
 
 // 2) Bootstrap the application (v2 API)

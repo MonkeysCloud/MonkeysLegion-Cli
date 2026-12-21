@@ -14,6 +14,7 @@
 - [Quick Start](#quick-start)
 - [Create a Project](#create-a-project)
 - [Production Configuration Doctor](#production-configuration-doctor)
+- [Managed Agent Guidelines](#managed-agent-guidelines)
 - [Architecture](#architecture)
 - [Command Reference](#command-reference)
 - [Entity Generator](#entity-generator)
@@ -99,6 +100,19 @@ The doctor checks the source configuration without booting the application, read
 | `2` | `error` | Invalid invocation or source configuration could not be inspected. |
 
 ---
+
+## Managed Agent Guidelines
+
+From an installed MonkeysLegion application:
+
+```sh
+php vendor/bin/ml ai:install
+php vendor/bin/ml ai:update
+```
+
+Both commands create or refresh just the MonkeysLegion-managed block in `AGENTS.md` and `CLAUDE.md`. They preserve text outside the markers and list the actual installed MonkeysLegion package versions. Run `ai:update` after updating Composer dependencies. Repeating either command with unchanged inputs leaves the files untouched. Review and commit the generated diff as you would other project documentation.
+
+The commands run without booting the application or reading its environment configuration. They use only local Composer metadata; they make no network requests and do not register an MCP server or edit `.mcp.json`.
 
 ## Architecture
 
