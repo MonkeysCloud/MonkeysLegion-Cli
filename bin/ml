@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 use MonkeysLegion\Cli\Command\AgentGuidelinesCommand;
+use MonkeysLegion\Cli\Command\DevMcpCommand;
 use MonkeysLegion\Cli\Command\DoctorCommand;
 use MonkeysLegion\Cli\Command\NewCommand;
 use MonkeysLegion\Framework\Application;
@@ -16,12 +17,16 @@ $argv = $_SERVER['argv'] ?? [];
 
 // Composer's proxy identifies the caller's project even for a symlinked path package.
 if (isset($GLOBALS['_composer_autoload_path'])
-    && in_array($argv[1] ?? null, ['doctor', 'ai:install', 'ai:update'], true)) {
+    && in_array($argv[1] ?? null, ['doctor', 'ai:install', 'ai:update', 'mcp:dev'], true)) {
     $autoload = $GLOBALS['_composer_autoload_path'];
     require_once $autoload;
     $resolved = realpath($autoload);
     $basePath = $resolved === false ? '' : dirname($resolved, 2);
-    $command = $argv[1] === 'doctor' ? new DoctorCommand() : new AgentGuidelinesCommand();
+    $command = match ($argv[1]) {
+        'doctor' => new DoctorCommand(),
+        'mcp:dev' => new DevMcpCommand(),
+        default => new AgentGuidelinesCommand(),
+    };
     exit($command->run($argv, $basePath));
 }
 

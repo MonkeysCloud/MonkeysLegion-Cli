@@ -53,7 +53,7 @@ final class AgentGuidelinesCommand extends Command
             }
         }
         try {
-            foreach ((new AgentGuidelines())->sync($root, $versions) as $name => $status) {
+            foreach ((new AgentGuidelines())->sync($root, $versions, DevMcpCommand::available()) as $name => $status) {
                 fwrite(STDOUT, "$name: $status\n");
             }
         } catch (RuntimeException $e) {

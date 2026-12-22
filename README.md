@@ -112,7 +112,16 @@ php vendor/bin/ml ai:update
 
 Both commands create or refresh just the MonkeysLegion-managed block in `AGENTS.md` and `CLAUDE.md`. They preserve text outside the markers and list the actual installed MonkeysLegion package versions. Run `ai:update` after updating Composer dependencies. Repeating either command with unchanged inputs leaves the files untouched. Review and commit the generated diff as you would other project documentation.
 
-The commands run without booting the application or reading its environment configuration. They use only local Composer metadata; they make no network requests and do not register an MCP server or edit `.mcp.json`.
+The commands run without booting the application or reading its environment configuration. When MCP 2 and the compatible PHP SDK are installed, they add a `monkeyslegion-dev` entry to `.mcp.json`. Existing entries, including an existing `monkeyslegion-dev`, are left intact. The commands do not make network requests.
+
+To opt in from an application with Apex 1.1.3 or newer:
+
+```sh
+composer require --dev 'monkeyscloud/monkeyslegion-mcp:^2.0' 'mcp/sdk:~0.10.0' -W
+php vendor/bin/ml ai:install
+```
+
+Start the registered command with the project as its working directory. `php vendor/bin/ml mcp:dev` requires the effective environment and `app.env` to be `local`, `dev`, or `development`. Use it only in a trusted checkout: route enumeration loads project controller classes but does not dispatch them. The stdio tools expose framework and PHP versions, attribute route names/methods/paths, and Markdown search results from the installed checkout (relative paths only). No HTTP listener, OAuth, arbitrary commands, database access, raw logs, or configuration values are exposed by the dev server.
 
 ## Architecture
 

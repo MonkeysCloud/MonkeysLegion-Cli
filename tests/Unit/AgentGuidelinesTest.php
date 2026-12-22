@@ -48,6 +48,42 @@ final class AgentGuidelinesTest extends TestCase
         self::assertSame(0640, fileperms($path) & 0777);
     }
 
+    public function testMcpRegistrationPreservesExistingJsonAndIsIdempotent(): void
+    {
+        $path = $this->root . '/.mcp.json';
+        $existing = '"custom":{"env":{"NUMBER":9999999999999999999999}}';
+        file_put_contents($path, '{"nested":{"mcpServers":{}}, "mcpServers":{' . $existing . '}}');
+        $service = new AgentGuidelines();
+        self::assertSame('updated', $service->sync($this->root, [], true)['.mcp.json']);
+        $text = (string) file_get_contents($path);
+        self::assertStringContainsString($existing, $text);
+        $parsed = json_decode($text, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(['vendor/bin/ml', 'mcp:dev'], $parsed['mcpServers']['monkeyslegion-dev']['args']);
+        self::assertSame('unchanged', $service->sync($this->root, [], true)['.mcp.json']);
+        self::assertSame($text, file_get_contents($path));
+    }
+
+    public function testDoesNotOverwriteAnExistingDevEntry(): void
+    {
+        $path = $this->root . '/.mcp.json';
+        $text = '{"mcpServers":{"monkeyslegion-dev":{"command":"user-owned"}}}';
+        file_put_contents($path, $text);
+        self::assertSame('unchanged', (new AgentGuidelines())->sync($this->root, [], true)['.mcp.json']);
+        self::assertSame($text, file_get_contents($path));
+    }
+
+    public function testMalformedMcpConfigPreventsGuidelineWrites(): void
+    {
+        file_put_contents($this->root . '/.mcp.json', '{"mcpServers":[]}');
+        try {
+            (new AgentGuidelines())->sync($this->root, [], true);
+            self::fail('Expected invalid mcpServers type to be rejected');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('.mcp.json', $e->getMessage());
+        }
+        self::assertFileDoesNotExist($this->root . '/AGENTS.md');
+    }
+
     public function testMalformedSecondFilePreventsWritingFirstFile(): void
     {
         file_put_contents($this->root . '/CLAUDE.md', '<!-- monkeyslegion:agent-guidelines:start -->');
