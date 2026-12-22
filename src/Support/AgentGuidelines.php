@@ -15,10 +15,14 @@ final class AgentGuidelines
      * @param array<string, string> $versions
      * @return array<string, string>
      */
-    public function sync(string $root, array $versions): array
+    public function sync(string $root, array $versions, bool $registerMcp = false): array
     {
         $plans = [];
-        foreach (['AGENTS.md', 'CLAUDE.md'] as $name) {
+        $files = ['AGENTS.md', 'CLAUDE.md'];
+        if ($registerMcp) {
+            $files[] = '.mcp.json';
+        }
+        foreach ($files as $name) {
             $path = $root . '/' . $name;
             if (is_link($path) || (file_exists($path) && !is_file($path))) {
                 throw new RuntimeException("Refusing to manage $name: expected a regular file.");
@@ -29,7 +33,8 @@ final class AgentGuidelines
             if ($before === false || $mode === false) {
                 throw new RuntimeException("Could not read $name.");
             }
-            $plans[$name] = [$before, $this->render($name, $before, $versions), $mode];
+            $after = $name === '.mcp.json' ? $this->renderMcp($exists ? $before : '{}') : $this->render($name, $before, $versions);
+            $plans[$name] = [$before, $after, $mode];
         }
 
         $results = [];
@@ -42,6 +47,42 @@ final class AgentGuidelines
             $results[$name] = $mode === null ? 'created' : 'updated';
         }
         return $results;
+    }
+
+    private function renderMcp(string $before): string
+    {
+        $config = json_decode($before, flags: JSON_BIGINT_AS_STRING);
+        if (!$config instanceof \stdClass || (property_exists($config, 'mcpServers') && !$config->mcpServers instanceof \stdClass)) {
+            throw new RuntimeException('Expected a JSON object with an optional mcpServers object in .mcp.json.');
+        }
+        $servers = $config->mcpServers ?? null;
+        if ($servers !== null && property_exists($servers, 'monkeyslegion-dev')) {
+            return $before; // Never replace a user-owned or edited entry.
+        }
+
+        // Insert only the new property: preserve every byte of existing entries, including numeric literals.
+        $entry = '"monkeyslegion-dev": {"type": "stdio", "command": "php", "args": ["vendor/bin/ml", "mcp:dev"]}';
+        if ($servers === null) {
+            $offset = strrpos($before, '}');
+            return substr_replace($before, (get_object_vars($config) === [] ? '' : ',') . "\n  \"mcpServers\": { $entry }\n", $offset, 0);
+        }
+
+        // JSON was validated above. Skip quoted strings before counting nested braces.
+        preg_match_all('~"(?:[^"\\\\\\\\]|\\\\\\\\.)*"|[{}\\[\\]:,]~s', $before, $matches, PREG_OFFSET_CAPTURE);
+        $depth = 0;
+        $offset = null;
+        $tokens = $matches[0];
+        foreach ($tokens as $index => [$token, $position]) {
+            if ($depth === 1 && str_starts_with($token, '"') && json_decode($token) === 'mcpServers'
+                && ($tokens[$index + 1][0] ?? null) === ':' && ($tokens[$index + 2][0] ?? null) === '{') {
+                $offset = $tokens[$index + 2][1] + 1;
+            }
+            $depth += match ($token) { '{', '[' => 1, '}', ']' => -1, default => 0 };
+        }
+        if ($offset === null) {
+            throw new RuntimeException('Could not find the mcpServers object in .mcp.json.');
+        }
+        return substr_replace($before, "\n    $entry" . (get_object_vars($servers) === [] ? "\n" : ','), $offset, 0);
     }
 
     /** @param array<string, string> $versions */
