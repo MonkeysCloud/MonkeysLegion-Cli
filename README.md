@@ -116,7 +116,19 @@ php vendor/bin/ml ai:install
 php vendor/bin/ml ai:update
 ```
 
-Both commands create or refresh just the MonkeysLegion-managed block in `AGENTS.md` and `CLAUDE.md`. They preserve text outside the markers and list the actual installed MonkeysLegion package versions. Run `ai:update` after updating Composer dependencies. Repeating either command with unchanged inputs leaves the files untouched. Review and commit the generated diff as you would other project documentation.
+Both commands create or refresh the MonkeysLegion-managed block in `AGENTS.md` and `CLAUDE.md`. They preserve text outside the markers and list the actual installed MonkeysLegion package versions. Run `ai:update` after updating Composer dependencies. Repeating either command with unchanged inputs leaves the files untouched. Review and commit the generated diff as you would other project documentation.
+
+### Agent skills pack
+
+The same commands install standalone `SKILL.md` recipes under `.agents/skills/` and `.claude/skills/`:
+
+- `monkeyslegion-live-component`: scaffold a Live component, render it, and verify a client/server round trip.
+- `monkeyslegion-authenticated-api`: add a guarded JSON endpoint with a policy, input validation, and HTTP feature tests.
+- `monkeyslegion-queued-outbox`: record work transactionally, relay to a durable queue, and test retries and duplicate delivery.
+
+The recipes are installed even if their optional framework packages are absent; each recipe describes how to check prerequisites. The CLI only writes documentation, not application code or dependencies. It refreshes a previous managed copy only if its checksum still matches. Existing unmarked or edited skills are reported as preserved; unrelated files and directories are left alone. To take ownership, edit the skill and remove its generated checksum comment. To restore the bundled copy, back up or move your copy and rerun `ai:update`. Symlinks and paths of the wrong type in a skill destination cause the command to refuse the sync.
+
+### Optional dev MCP registration
 
 The commands run without booting the application or reading its environment configuration. When MCP 2 and the compatible PHP SDK are installed, they add a `monkeyslegion-dev` entry to `.mcp.json`. Existing entries, including an existing `monkeyslegion-dev`, are left intact. The commands do not make network requests.
 
