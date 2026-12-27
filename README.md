@@ -101,6 +101,12 @@ The doctor checks the source configuration without booting the application, read
 
 ---
 
+## Read-only diagnostics and prompts
+
+`ml about --json` reports installed versions, recognized source driver labels, local cache indicators, and a summary of the production doctor checks. `ml opcache:status --json` reports the current PHP process, not a separate FPM or worker process. Both work without booting the application. `ML_AGENT_MODE=1` defaults `about`, `doctor`, and `opcache:status` to JSON; pass `--text` to override. This does not change write commands or every diagnostic command.
+
+For custom commands, `MonkeysLegion\Cli\Console\Prompts::terminal($noInteraction)` offers `text`, `confirm`, `select`, `multiselect`, and `search`. Without a TTY or with explicit no-interaction, these return the supplied defaults without reading input. Use a negative default for confirmation of consequential actions. Existing table, progress, and spinner helpers remain available.
+
 ## Managed Agent Guidelines
 
 From an installed MonkeysLegion application:
@@ -222,6 +228,10 @@ src/
 | Command | Description |
 |---------|-------------|
 | `make:entity` | Generate or update an Entity class with fields & relationships |
+| `make:repository` | Generate a Query repository for an entity; use `--table=...` for custom mappings |
+| `make:live` | Generate a Live component and view (requires Live to use the scaffold) |
+| `make:mcp-tool` | Generate an MCP tool class; registration is explicit |
+| `make:agent` | Generate an Apex agent factory; configure a provider before use |
 | `make:controller` | Generate a new Controller class |
 | `make:middleware` | Generate a PSR-15 middleware class |
 | `make:service` | Generate a service class |

@@ -38,7 +38,7 @@ use PhpParser\ParserFactory;
 #[CommandAttr('make:entity', 'Generate or update an Entity class with fields & relationships')]
 final class MakeEntityCommand extends Command
 {
-    use MakerHelpers;
+    use NewMakerFiles;
 
     /** @var list<string> DB field type values for the wizard */
     private array $fieldTypeValues;
@@ -85,24 +85,30 @@ final class MakeEntityCommand extends Command
         $this->inflector = InflectorFactory::create()->build();
         $dir = function_exists('base_path') ? base_path('app/Entity') : 'app/Entity';
 
-        if (!is_dir($dir)) {
-            mkdir($dir, 0o755, true);
-        }
-
         // ── Entity name ────────────────────────────────────
         $name = $this->argument(0) ?? $this->ask('Entity name (e.g., User):');
 
-        if (!preg_match('/^[A-Z][A-Za-z0-9]+$/', $name)) {
-            return $this->fail('Invalid class name — must start with uppercase.');
+        if ($this->makerClassName($name) !== $name) {
+            return $this->fail('Invalid entity class name — use PascalCase.');
         }
 
         // ── Ensure file exists ─────────────────────────────
         $file = "{$dir}/{$name}.php";
 
         if (!is_file($file)) {
-            $this->createStub($name, $file);
-            $this->info("✅ Created stub: {$file}");
-            $this->createRepoStub($name);
+            $files = ["app/Entity/{$name}.php" => $this->entityStub($name)];
+            $repository = "app/Repository/{$name}Repository.php";
+            $repositoryPath = function_exists('base_path') ? base_path($repository) : $repository;
+            if (is_file($repositoryPath)) {
+                $this->comment("Repository already exists: {$repository}");
+            } else {
+                $files[$repository] = MakeRepositoryCommand::stub($name, $this->toSnakeCase($name));
+            }
+
+            $result = $this->writeNewMakerFiles($files);
+            if ($result !== self::SUCCESS) {
+                return $result;
+            }
         }
 
         // ── Non-interactive mode (--fields) ────────────────
@@ -444,7 +450,7 @@ final class MakeEntityCommand extends Command
             $file  = "{$entityDir}/{$short}.php";
 
             if (!is_file($file)) {
-                $this->createStub($short, $file);
+                file_put_contents($file, $this->entityStub($short));
             }
 
             $manipulator = new ClassManipulator($file);
@@ -544,9 +550,9 @@ final class MakeEntityCommand extends Command
     /**
      * v2 entity stub with #[Id] + #[Field] and private(set).
      */
-    private function createStub(string $name, string $file): void
+    private function entityStub(string $name): string
     {
-        $template = <<<PHP
+        return <<<PHP
             <?php
             declare(strict_types=1);
 
@@ -574,80 +580,6 @@ final class MakeEntityCommand extends Command
             }
 
             PHP;
-
-        file_put_contents($file, $template);
-    }
-
-    /**
-     * Generate a typed repository stub alongside the entity.
-     */
-    private function createRepoStub(string $entity): void
-    {
-        $dir  = function_exists('base_path') ? base_path('app/Repository') : 'app/Repository';
-        $file = "{$dir}/{$entity}Repository.php";
-
-        if (!is_dir($dir)) {
-            mkdir($dir, 0o755, true);
-        }
-
-        if (is_file($file)) {
-            $this->comment("  Repository already exists: {$file}");
-
-            return;
-        }
-
-        $table = strtolower($this->inflector->pluralize($entity));
-
-        $code = <<<PHP
-            <?php
-            declare(strict_types=1);
-
-            namespace App\\Repository;
-
-            use MonkeysLegion\\Repository\\EntityRepository;
-            use App\\Entity\\{$entity};
-
-            /**
-             * @extends EntityRepository<{$entity}>
-             */
-            class {$entity}Repository extends EntityRepository
-            {
-                /** @var non-empty-string */
-                protected string \$table       = '{$table}';
-                protected string \$entityClass = {$entity}::class;
-
-                /**
-                 * @param array<string, mixed> \$criteria
-                 * @return list<{$entity}>
-                 */
-                public function findAll(
-                    array \$criteria = [],
-                    bool \$loadRelations = true,
-                ): array {
-                    /** @var list<{$entity}> \$rows */
-                    \$rows = parent::findAll(\$criteria, \$loadRelations);
-
-                    return \$rows;
-                }
-
-                /**
-                 * @param array<string, mixed> \$criteria
-                 */
-                public function findOneBy(
-                    array \$criteria,
-                    bool \$loadRelations = true,
-                ): ?{$entity} {
-                    /** @var ?{$entity} \$row */
-                    \$row = parent::findOneBy(\$criteria, \$loadRelations);
-
-                    return \$row;
-                }
-            }
-
-            PHP;
-
-        file_put_contents($file, $code);
-        $this->info("✅ Created repository: {$file}");
     }
 
     // ── Relation help ───────────────────────────────────────
