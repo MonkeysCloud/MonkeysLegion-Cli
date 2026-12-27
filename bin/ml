@@ -3,10 +3,12 @@
 
 declare(strict_types=1);
 
+use MonkeysLegion\Cli\Command\AboutCommand;
 use MonkeysLegion\Cli\Command\AgentGuidelinesCommand;
 use MonkeysLegion\Cli\Command\DevMcpCommand;
 use MonkeysLegion\Cli\Command\DoctorCommand;
 use MonkeysLegion\Cli\Command\NewCommand;
+use MonkeysLegion\Cli\Command\OpcacheStatusCommand;
 use MonkeysLegion\Framework\Application;
 
 /**
@@ -14,26 +16,46 @@ use MonkeysLegion\Framework\Application;
  */
 
 $argv = $_SERVER['argv'] ?? [];
+$introspection = match ($argv[1] ?? null) {
+    'about' => AboutCommand::class,
+    'doctor' => DoctorCommand::class,
+    'opcache:status' => OpcacheStatusCommand::class,
+    default => null,
+};
 
 // Composer's proxy identifies the caller's project even for a symlinked path package.
 if (isset($GLOBALS['_composer_autoload_path'])
-    && in_array($argv[1] ?? null, ['doctor', 'ai:install', 'ai:update', 'mcp:dev'], true)) {
+    && ($introspection !== null || in_array($argv[1] ?? null, ['ai:install', 'ai:update', 'mcp:dev'], true))) {
     $autoload = $GLOBALS['_composer_autoload_path'];
     require_once $autoload;
     $resolved = realpath($autoload);
     $basePath = $resolved === false ? '' : dirname($resolved, 2);
+    if ($introspection !== null) {
+        exit($introspection === OpcacheStatusCommand::class
+            ? (new OpcacheStatusCommand())->run($argv)
+            : (new $introspection())->run($argv, $basePath));
+    }
     $command = match ($argv[1]) {
-        'doctor' => new DoctorCommand(),
         'mcp:dev' => new DevMcpCommand(),
         default => new AgentGuidelinesCommand(),
     };
     exit($command->run($argv, $basePath));
 }
 
-// 1) Climb folders to find vendor/autoload.php
+// Use the project's Composer proxy for all commands, including symlinked packages.
 $dir = __DIR__;
 $found = false;
-while ($dir !== dirname($dir)) {
+if (isset($GLOBALS['_composer_autoload_path'])) {
+    $autoload = realpath($GLOBALS['_composer_autoload_path']);
+    if ($autoload !== false) {
+        require_once $autoload;
+        define('ML_BASE_PATH', dirname($autoload, 2));
+        $found = true;
+    }
+}
+
+// Direct invocation: climb folders to find vendor/autoload.php.
+while (!$found && $dir !== dirname($dir)) {
     $candidate = $dir . '/vendor/autoload.php';
     if (file_exists($candidate)) {
         require_once $candidate;
@@ -55,8 +77,10 @@ if (($argv[1] ?? null) === 'new') {
 }
 
 // Check source configuration even if the application cannot boot.
-if (($argv[1] ?? null) === 'doctor') {
-    exit((new DoctorCommand())->run($argv, ML_BASE_PATH));
+if ($introspection !== null) {
+    exit($introspection === OpcacheStatusCommand::class
+        ? (new OpcacheStatusCommand())->run($argv)
+        : (new $introspection())->run($argv, ML_BASE_PATH));
 }
 
 if (AgentGuidelinesCommand::supports($argv[1] ?? null)) {

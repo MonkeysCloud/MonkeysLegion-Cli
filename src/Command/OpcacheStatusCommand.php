@@ -5,6 +5,7 @@ namespace MonkeysLegion\Cli\Command;
 
 use MonkeysLegion\Cli\Console\Attributes\Command as CommandAttr;
 use MonkeysLegion\Cli\Console\Command;
+use MonkeysLegion\Cli\Support\IntrospectionOutput;
 
 /**
  * MonKeysLegion Framework — CLI Package
@@ -22,11 +23,43 @@ final class OpcacheStatusCommand extends Command
 {
     protected function handle(): int
     {
+        return $this->run($_SERVER['argv'] ?? []);
+    }
+
+    /** @param list<string> $argv */
+    public function run(array $argv): int
+    {
+        $args = array_slice($argv, 2);
+        $json = IntrospectionOutput::wantsJson($args);
+        if (!in_array($args, [[], ['--json'], ['--text']], true)) {
+            $message = 'Usage: ml opcache:status [--json|--text]';
+            if ($json) {
+                IntrospectionOutput::json(['status' => 'error', 'message' => $message]);
+            } else {
+                $this->error($message);
+            }
+            return 2;
+        }
+        $available = function_exists('opcache_get_status');
+        $status = $available ? @opcache_get_status(false) : false;
+        if ($json) {
+            IntrospectionOutput::json([
+                'status' => !$available ? 'unavailable' : ($status === false ? 'disabled' : 'enabled'),
+                'memory_bytes' => $status['memory_usage'] ?? null,
+                'hits' => $status['opcache_statistics']['hits'] ?? null,
+                'misses' => $status['opcache_statistics']['misses'] ?? null,
+                'cached_scripts' => $status['opcache_statistics']['num_cached_scripts'] ?? null,
+                'jit_enabled' => $status['jit']['enabled'] ?? null,
+                'preload_configured' => (string) ini_get('opcache.preload') !== '',
+            ]);
+            return $status === false ? self::FAILURE : self::SUCCESS;
+        }
+
         $this->newLine();
         $this->line('  <fg=cyan>OPcache Status</>');
         $this->newLine();
 
-        if (!function_exists('opcache_get_status')) {
+        if (!$available) {
             $this->error('❌ OPcache extension is not installed or not enabled.');
             $this->newLine();
             $this->comment('Install with: pecl install opcache');
@@ -34,7 +67,6 @@ final class OpcacheStatusCommand extends Command
             return self::FAILURE;
         }
 
-        $status = @opcache_get_status(false);
         if ($status === false) {
             $this->error('❌ OPcache is installed but disabled.');
             $this->comment('Enable in php.ini: opcache.enable=1');
