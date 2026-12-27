@@ -222,6 +222,18 @@ src/
 | `migrate:status` | `m:st` | Show ran and pending migrations |
 | `make:migration` | — | Generate a blank migration file |
 | `schema:update` | — | Compare entities → database and apply changes |
+| `migrate:lint` | — | Review potential risks in the entity-to-database schema plan without applying it |
+
+```bash
+php ml migrate:lint
+php ml migrate:lint --json --fail-on-warning
+```
+
+The command compares `app/Entity` to the configured database using schema metadata. It does not execute DDL, change data, or read pending migration files. Unmanaged tables are left out of the plan. Use a connection with read-only permissions when reviewing a shared database.
+
+Warnings are advisory by default (exit `0`); `--fail-on-warning` makes findings exit `1`. A missing entity set or a plan that cannot be built also exits `1`, and invalid arguments exit `2`. JSON output includes `schema_version`, `status`, `change_count`, and `warnings` on a successful review. `ML_AGENT_MODE` selects JSON unless overridden by `--text`.
+
+A clean report is not a safety guarantee: the linter sees only the metadata the database introspector provides. Review actual migration SQL, engine-specific locking and rollback separately.
 
 ### Maker (`make:`)
 
