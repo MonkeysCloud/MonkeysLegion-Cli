@@ -108,6 +108,32 @@ final class ModelFactoryTest extends TestCase
         self::assertSame('override@test.com', $entity->email);
     }
 
+    #[Test]
+    public function sequences_cycle_independently_after_states_and_before_overrides(): void
+    {
+        $factory = $this->makeFactory();
+        $factory->state('named', ['name' => 'Named', 'age' => 33])->apply('named');
+        $factory->sequence(['name' => 'First', 'age' => 40], ['name' => 'Second'])
+            ->sequence([], ['age' => 50], ['age' => 60]);
+
+        $entities = $factory->count(5)->make(['email' => 'override@example.test']);
+
+        self::assertSame(['First', 'Second', 'First', 'Second', 'First'], array_column($entities, 'name'));
+        self::assertSame([40, 50, 60, 33, 50], array_column($entities, 'age'));
+        self::assertSame(array_fill(0, 5, 'override@example.test'), array_column($entities, 'email'));
+        self::assertSame([99, 99, 99, 99, 99], array_column($factory->make(['age' => 99]), 'age'));
+    }
+
+    #[Test]
+    public function each_batch_restarts_the_sequence_and_new_clears_it(): void
+    {
+        $factory = $this->makeFactory()->count(3)->sequence(['age' => 18], ['age' => 21]);
+        self::assertSame([18, 21, 18], array_column($factory->make(), 'age'));
+        self::assertSame([18, 21, 18], array_column($factory->create(), 'age'));
+        self::assertSame(18, $factory->count(1)->make()->age);
+        self::assertSame(25, $factory->new()->make()->age);
+    }
+
     // ── afterCreating callbacks ─────────────────────────────────
 
     #[Test]

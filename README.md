@@ -260,6 +260,22 @@ A clean report is not a safety guarantee: the linter sees only the metadata the 
 | `make:test` | Generate a PHPUnit test class |
 | `make:command` | Generate a custom CLI command |
 
+### Factory states and sequences
+
+For factories that extend `MonkeysLegion\Cli\Factory\ModelFactory`, use a named state for shared defaults and `sequence()` to cycle through attribute maps in a batch:
+
+```php
+$accounts = (new AccountFactory())
+    ->state('trial', ['plan' => 'trial'])->apply('trial')
+    ->sequence(['region' => 'eu'], ['region' => 'us'])
+    ->count(3)
+    ->make(); // Regions: eu, us, eu.
+```
+
+For each entity, the factory applies its definition, active states, sequences in registration order, then the overrides passed to `make()` or `create()`. An empty map leaves that row's current attributes unchanged. Each batch starts at the first map; `new()` starts a fresh factory without configured sequences. `make()` does not persist, and `create()` persists only if the subclass implements `persist()`.
+
+The existing `make:factory` command still generates a standalone factory. To use named states and sequences, extend `ModelFactory` and supply the entity class and default `definition()` instead.
+
 ### Routing (`route:`)
 
 | Command | Description |

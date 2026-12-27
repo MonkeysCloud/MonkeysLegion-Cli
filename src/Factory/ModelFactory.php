@@ -7,7 +7,7 @@ namespace MonkeysLegion\Cli\Factory;
  * MonKeysLegion Framework — CLI Package
  *
  * Abstract base class for entity factories with Faker integration,
- * named states, and afterCreating callbacks.
+ * named states, deterministic sequences, and afterCreating callbacks.
  *
  * Usage:
  *   final class UserFactory extends ModelFactory
@@ -24,7 +24,7 @@ namespace MonkeysLegion\Cli\Factory;
  *
  *       public function admin(): static
  *       {
- *           return $this->state(['role' => 'admin']);
+ *           return $this->state('admin', ['role' => 'admin'])->apply('admin');
  *       }
  *   }
  *
@@ -44,6 +44,9 @@ abstract class ModelFactory
 
     /** @var list<string> Active state names to apply. */
     private array $activeStates = [];
+
+    /** @var list<non-empty-list<array<string, mixed>>> Sequences in registration order. */
+    private array $sequences = [];
 
     /** @var list<callable(object): void> Callbacks after entity creation. */
     private array $afterCreatingCallbacks = [];
@@ -82,6 +85,19 @@ abstract class ModelFactory
     }
 
     /**
+     * Cycle through attribute maps, starting at the first map for each batch.
+     * Sequences apply after named states and before per-call overrides.
+     *
+     * @param array<string, mixed> $first
+     * @param array<string, mixed> ...$rest
+     */
+    public function sequence(array $first, array ...$rest): static
+    {
+        $this->sequences[] = [$first, ...array_values($rest)];
+        return $this;
+    }
+
+    /**
      * Register a callback to run after entity creation (before persist).
      *
      * @param callable(object): void $callback
@@ -102,7 +118,7 @@ abstract class ModelFactory
     }
 
     /**
-     * Create a fresh factory instance (clears states and callbacks).
+     * Create a fresh factory instance (clears states, sequences, and callbacks).
      */
     public function new(): static
     {
@@ -126,6 +142,10 @@ abstract class ModelFactory
             // Apply active states.
             foreach ($this->activeStates as $stateName) {
                 $attributes = array_merge($attributes, $this->states[$stateName]);
+            }
+
+            foreach ($this->sequences as $sequence) {
+                $attributes = array_merge($attributes, $sequence[$i % count($sequence)]);
             }
 
             // Apply overrides.
