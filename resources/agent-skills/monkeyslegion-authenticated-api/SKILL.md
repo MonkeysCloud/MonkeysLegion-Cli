@@ -1,0 +1,12 @@
+---
+name: monkeyslegion-authenticated-api
+description: Add a protected MonkeysLegion JSON API endpoint with a resource policy, request validation, and feature tests.
+---
+
+# Add an authenticated API endpoint
+
+1. Read the app's `config/auth.mlc`, middleware configuration, and a working protected controller and feature test. Use the existing API prefix, guard, principal lookup, and JSON error shape. A cookie/session mutation needs the app's CSRF middleware; do not introduce a second auth stack.
+2. For example, add `PATCH /api/posts/{id:\d+}` to `app/Controller/Api/`, using `MonkeysLegion\Router\Attributes\Route` with a unique name and `MonkeysLegion\Auth\Attribute\Authenticated` as supported by the project's middleware. Confirm the guard is actually wired in the request pipeline; do not rely on the attribute alone. Resolve the actor from trusted request auth context (e.g. the Auth v2 middleware's `auth.user`), never from request JSON or a client-provided user ID.
+3. Put `PostPolicy` in `app/Policy/`. Its `update` method should require a matching tenant (where applicable) and owner or an explicitly authorized role. On Auth v2's `MonkeysLegion\Auth\Policy\Gate`, register it once during app setup with `$gate->policy(Post::class, PostPolicy::class)` and check `$gate->allows($actor, 'update', $post)`. If the app wraps the Gate, follow its existing policy convention. Scope the repository lookup to the actor's tenant and check authorization before any write. Return the app's 403/404 for denied access, avoiding record-existence leaks across tenants.
+4. Validate the editable fields with the app's request DTO convention (`app/Dto/` and Validation attributes when installed). Do not mass-assign tenant, owner, role, or other protected fields. Call a service for the mutation and shape the success response explicitly via `Response::json()` or an existing resource transformer. Follow the app's OpenAPI metadata pattern where applicable.
+5. In `tests/Feature/`, drive the full HTTP pipeline with the app's feature test base and real local guard fixtures. Assert 401 for no credentials, 403 (or concealed 404) for the wrong actor, 404 for a missing target, 422 for invalid input from an authorized actor if that is the app's validation contract, and the expected 2xx/JSON and database mutation on success. For denials and invalid input, assert the record is unchanged; include a cross-tenant case when applicable. Run the targeted PHPUnit test, inspect `php vendor/bin/ml route:list` if available, then run the app's test suite.

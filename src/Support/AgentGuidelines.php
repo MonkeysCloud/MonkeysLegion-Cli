@@ -93,6 +93,9 @@ final class AgentGuidelines
             '- Follow the project’s instructions outside this generated block.',
             '- Keep controllers thin and use services and repositories for business logic and persistence.',
             '- Use attribute routes and run the project’s tests before proposing changes.', '',
+            '### MonkeysLegion task recipes', '',
+            'If installed, see the skills under `' . ($name === 'CLAUDE.md' ? '.claude' : '.agents')
+                . '/skills/` for Live components, authenticated API endpoints, and queued jobs with an outbox.', '',
             '### Installed MonkeysLegion packages', ''];
         ksort($versions, SORT_STRING);
         foreach ($versions as $package => $version) {

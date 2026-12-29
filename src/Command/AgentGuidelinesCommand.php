@@ -8,9 +8,10 @@ use Composer\InstalledVersions;
 use MonkeysLegion\Cli\Console\Attributes\Command as CommandAttr;
 use MonkeysLegion\Cli\Console\Command;
 use MonkeysLegion\Cli\Support\AgentGuidelines;
+use MonkeysLegion\Cli\Support\AgentSkills;
 use RuntimeException;
 
-#[CommandAttr('ai:install', 'Install or refresh managed local agent guidelines', aliases: ['ai:update'])]
+#[CommandAttr('ai:install', 'Install or refresh managed local agent guidelines and skills', aliases: ['ai:update'])]
 final class AgentGuidelinesCommand extends Command
 {
     public static function supports(?string $signature): bool
@@ -26,7 +27,7 @@ final class AgentGuidelinesCommand extends Command
     /** @param list<string> $argv */
     public function run(array $argv, string $basePath): int
     {
-        $usage = "Usage: ml ai:install|ai:update [--help]\n";
+        $usage = "Usage: ml ai:install|ai:update [--help]\nInstalls or refreshes local agent guidelines and skills.\n";
         $args = array_slice($argv, 2);
         if ($args === ['--help'] || $args === ['-h']) {
             fwrite(STDOUT, $usage);
@@ -53,7 +54,12 @@ final class AgentGuidelinesCommand extends Command
             }
         }
         try {
+            $skills = new AgentSkills();
+            $plan = $skills->plan($root);
             foreach ((new AgentGuidelines())->sync($root, $versions, DevMcpCommand::available()) as $name => $status) {
+                fwrite(STDOUT, "$name: $status\n");
+            }
+            foreach ($skills->apply($root, $plan) as $name => $status) {
                 fwrite(STDOUT, "$name: $status\n");
             }
         } catch (RuntimeException $e) {
