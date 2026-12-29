@@ -9,6 +9,7 @@ use MonkeysLegion\Cli\Command\DevMcpCommand;
 use MonkeysLegion\Cli\Command\DoctorCommand;
 use MonkeysLegion\Cli\Command\NewCommand;
 use MonkeysLegion\Cli\Command\OpcacheStatusCommand;
+use MonkeysLegion\Cli\Command\UpgradeCheckCommand;
 use MonkeysLegion\Framework\Application;
 
 /**
@@ -20,6 +21,7 @@ $introspection = match ($argv[1] ?? null) {
     'about' => AboutCommand::class,
     'doctor' => DoctorCommand::class,
     'opcache:status' => OpcacheStatusCommand::class,
+    'upgrade:check' => UpgradeCheckCommand::class,
     default => null,
 };
 

@@ -14,6 +14,7 @@
 - [Quick Start](#quick-start)
 - [Create a Project](#create-a-project)
 - [Production Configuration Doctor](#production-configuration-doctor)
+- [2.x Upgrade Check](#2x-upgrade-check)
 - [Managed Agent Guidelines](#managed-agent-guidelines)
 - [Architecture](#architecture)
 - [Command Reference](#command-reference)
@@ -101,9 +102,35 @@ The doctor checks the source configuration without booting the application, read
 
 ---
 
+## 2.x Upgrade Check
+
+Run the installed **package binary** from the application, not a global CLI or a starter's `bin/ml` wrapper:
+
+```sh
+php vendor/bin/ml upgrade:check
+php vendor/bin/ml upgrade:check --json --fail-on-warning
+php vendor/bin/ml upgrade:check --deprecations-log=storage/logs/deprecations.log
+```
+
+`upgrade:check` creates a checklist without booting the framework, running PHP config, accessing compiled caches, connecting to services, or changing files. It reads `config/app.mlc` and other top-level `.mlc` files (excluding `*.example.mlc`), with normal MLC includes and dotenv resolution. Use the environment you want to assess. The checklist covers a curated set of **supported compatibility paths**, not all config keys: the `config/database.php` fallback when no MLC connections are defined, shared `logging.path` / `logging.max_files` defaults for rotating files, and legacy `VerifyCsrfToken` IDs in `middleware.global` and `middleware.aliases`. These remain supported in 2.x; review the recommendation before changing them.
+
+For runtime evidence, it checks the dedicated `var/logs/deprecations.log` file when present. If your application keeps that channel elsewhere, use `--deprecations-log=PROJECT_RELATIVE_PATH` to select one readable regular file inside the project (for example, a rotated log or local export of a remote channel). A nonblank record in that file is a reminder to review it locally. The published Framework `HttpBootstrap::run()` notice also produces a specific replacement recommendation, once per report. Other log records are not classified. The command does not configure a channel, scan general application logs or PHP code, or establish that logged entries are still active. Missing or empty logs do not prove that runtime deprecations are absent. Only use a file dedicated to deprecations.
+
+Use `--json` for a single versioned report (`schema_version: 1`). It contains `status` (`ok`, `warnings`, or `error`), `deprecations_log` (`missing`, `empty`, `recorded`, `unreadable`, or `not_checked`), `findings` (each with a stable `id`, `message`, and `recommendation`), and `error` (a fixed diagnostic or `null`). No config values, raw log records, parser details, or selected paths are emitted. `ML_AGENT_MODE=1` defaults to JSON; `--text` overrides that default.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | Assessment completed; findings are advisory by default. An absent default log is not an error. |
+| `1` | The assessment found warnings and `--fail-on-warning` was set. |
+| `2` | Invalid invocation, source MLC could not be inspected, or the log could not be read (including a missing explicitly selected file). |
+
+A clean checklist is not an upgrade guarantee. Consult the release notes and test your application before deploying. This command does not apply configuration changes, run Rector, install packages, or modify dependencies.
+
+---
+
 ## Read-only diagnostics and prompts
 
-`ml about --json` reports installed versions, recognized source driver labels, local cache indicators, and a summary of the production doctor checks. `ml opcache:status --json` reports the current PHP process, not a separate FPM or worker process. Both work without booting the application. `ML_AGENT_MODE=1` defaults `about`, `doctor`, and `opcache:status` to JSON; pass `--text` to override. This does not change write commands or every diagnostic command.
+`ml about --json` reports installed versions, recognized source driver labels, local cache indicators, and a summary of the production doctor checks. `ml opcache:status --json` reports the current PHP process, not a separate FPM or worker process. Both work without booting the application. `ML_AGENT_MODE=1` defaults `about`, `doctor`, `opcache:status`, and `upgrade:check` to JSON; pass `--text` to override. This does not change write commands or every diagnostic command.
 
 For custom commands, `MonkeysLegion\Cli\Console\Prompts::terminal($noInteraction)` offers `text`, `confirm`, `select`, `multiselect`, and `search`. Without a TTY or with explicit no-interaction, these return the supplied defaults without reading input. Use a negative default for confirmation of consequential actions. Existing table, progress, and spinner helpers remain available.
 
