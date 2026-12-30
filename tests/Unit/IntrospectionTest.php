@@ -62,6 +62,11 @@ final class IntrospectionTest extends TestCase
             self::assertStringNotContainsString('private-marker', $raw);
             $report = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
             self::assertSame(1, $report['schema_version']);
+            self::assertSame('2.4', $report['framework_support']['baseline_minor']);
+            self::assertContains($report['framework_support']['status'], [
+                'unknown', 'outside_baseline_window', 'within_baseline_window', 'newer_than_baseline',
+            ]);
+            self::assertStringEndsWith('/docs/guides/support-windows.md', $report['framework_support']['policy_url']);
             self::assertSame('loaded', $report['source_config']);
             self::assertSame('development', $report['environment']);
             self::assertTrue($report['debug']);

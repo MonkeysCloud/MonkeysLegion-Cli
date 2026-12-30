@@ -130,6 +130,8 @@ A clean checklist is not an upgrade guarantee. Consult the release notes and tes
 
 ## Read-only diagnostics and prompts
 
+`ml about` includes an offline `framework_support` comparison against the CLI's shipped support baseline. It never queries Packagist, so check the linked policy and registry for successor releases and current support.
+
 `ml about --json` reports installed versions, recognized source driver labels, local cache indicators, and a summary of the production doctor checks. `ml opcache:status --json` reports the current PHP process, not a separate FPM or worker process. Both work without booting the application. `ML_AGENT_MODE=1` defaults `about`, `doctor`, `opcache:status`, and `upgrade:check` to JSON; pass `--text` to override. This does not change write commands or every diagnostic command.
 
 For custom commands, `MonkeysLegion\Cli\Console\Prompts::terminal($noInteraction)` offers `text`, `confirm`, `select`, `multiselect`, and `search`. Without a TTY or with explicit no-interaction, these return the supplied defaults without reading input. Use a negative default for confirmation of consequential actions. Existing table, progress, and spinner helpers remain available.
