@@ -23,6 +23,27 @@ final class AboutCommand extends Command
         return $this->run($_SERVER['argv'] ?? [], defined('ML_BASE_PATH') ? (string) ML_BASE_PATH : (getcwd() ?: ''));
     }
 
+    /** @return array{status: string, baseline_minor: string, policy_url: string} */
+    private static function frameworkSupport(?string $version): array
+    {
+        // This is a shipped snapshot, not a network lookup. A later minor may
+        // supersede the baseline without an update to an installed CLI.
+        $status = 'unknown';
+        if ($version !== null && preg_match('/^v?2\.(\d+)\.\d+$/D', $version, $matches) === 1) {
+            $minor = (int) $matches[1];
+            $status = match (true) {
+                $minor < 4 => 'outside_baseline_window',
+                $minor === 4 => 'within_baseline_window',
+                default => 'newer_than_baseline',
+            };
+        }
+        return [
+            'status' => $status,
+            'baseline_minor' => '2.4',
+            'policy_url' => 'https://github.com/MonkeysCloud/MonkeysLegion-Skeleton/blob/main/docs/guides/support-windows.md',
+        ];
+    }
+
     /** @param list<string> $argv */
     public function run(array $argv, string $basePath): int
     {
@@ -51,6 +72,7 @@ final class AboutCommand extends Command
         $framework = $packages['monkeyscloud/monkeyslegion'] ?? $packages['monkeyscloud/monkeyslegion-core'] ?? null;
         $report = [
             'framework_version' => $framework,
+            'framework_support' => self::frameworkSupport($framework),
             'php' => [
                 'version' => PHP_VERSION,
                 'sapi' => PHP_SAPI,
@@ -158,6 +180,8 @@ final class AboutCommand extends Command
             ->add($report['framework_version'] ?? '', 'cyan')->print();
         $php = $report['php'];
         $this->table(['Setting', 'Value'], [
+            ['Framework Support (offline)', $report['framework_support']['status']],
+            ['Support Policy', $report['framework_support']['policy_url']],
             ['PHP Version', $php['version']],
             ['PHP SAPI', $php['sapi']],
             ['OS', $php['os'] . ' (' . $php['architecture'] . ')'],
