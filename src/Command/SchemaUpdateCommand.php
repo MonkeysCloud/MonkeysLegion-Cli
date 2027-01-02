@@ -127,19 +127,13 @@ final class SchemaUpdateCommand extends Command
         $this->info('💾 Creating schema backup…');
 
         try {
-            $backupSql = $this->generator->backup();
-            $backupDir = function_exists('base_path') ? base_path('storage/migrations') : 'storage/migrations';
-
-            if (!is_dir($backupDir)) {
-                mkdir($backupDir, 0o755, true);
-            }
-
-            $backupFile = $backupDir . '/backup_' . date('Y_m_d_His') . '.sql';
-            file_put_contents($backupFile, $backupSql);
+            $backupFile = $this->generator->backup();
             $this->comment("  Saved to: {$backupFile}");
         } catch (\Throwable $e) {
-            $this->warn('⚠️  Backup failed: ' . $e->getMessage());
-            $this->warn('  Continuing without backup…');
+            $this->error('Schema backup failed: ' . $e->getMessage());
+            $this->error('No schema changes were applied.');
+
+            return self::FAILURE;
         }
 
         // Apply
